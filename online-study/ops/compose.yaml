@@ -1,0 +1,33 @@
+name: fengzi-study
+services:
+  study:
+    image: docker.m.daocloud.io/library/python:3.11-slim
+    pull_policy: never
+    restart: unless-stopped
+    user: "1001:101"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_limit: 128m
+    memswap_limit: 160m
+    cpus: 0.35
+    pids_limit: 32
+    environment:
+      PYTHONPATH: /deps
+      PYTHONDONTWRITEBYTECODE: "1"
+    working_dir: /app
+    volumes:
+      - ./app:/app:ro
+      - ./runtime_py:/deps:ro
+      - ./private:/private:ro
+      - ./state:/state
+      - /home/zz/projects/zhiyuan/shared/study:/sock
+    command: ["python","-m","uvicorn","service:app","--uds","/sock/api.sock","--no-access-log","--no-proxy-headers"]
+    healthcheck:
+      test: ["CMD","python","-c","import socket;s=socket.socket(socket.AF_UNIX);s.connect('/sock/api.sock');s.sendall(b'GET /health HTTP/1.0\\r\\n\\r\\n');assert b' 200 ' in s.recv(100)"]
+      interval: 60s
+      retries: 3
+      timeout: 5s
+    logging:
+      driver: json-file
+      options: {max-size: 3m, max-file: "2"}
